@@ -28,6 +28,11 @@ export function registerMessageSendCommand(message: Command, helpers: MessageCli
           "--silent",
           "Send message silently without notification (Telegram + Discord)",
           false,
+        )
+        .option(
+          "--force-document",
+          "Send media as document to avoid compression (Telegram only).",
+          false,
         ),
     )
     .action(async (opts) => {

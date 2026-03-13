@@ -33,6 +33,7 @@ function readTelegramSendParams(params: Record<string, unknown>) {
   const asVoice = readBooleanParam(params, "asVoice");
   const silent = readBooleanParam(params, "silent");
   const quoteText = readStringParam(params, "quoteText");
+  const forceDocument = readBooleanParam(params, "forceDocument");
   return {
     to,
     content,
@@ -43,6 +44,7 @@ function readTelegramSendParams(params: Record<string, unknown>) {
     asVoice,
     silent,
     quoteText: quoteText ?? undefined,
+    forceDocument,
   };
 }
 
