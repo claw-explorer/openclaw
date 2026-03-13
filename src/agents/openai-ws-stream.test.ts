@@ -672,6 +672,32 @@ describe("buildAssistantMessageFromResponse", () => {
     expect(msg.usage.totalTokens).toBe(150);
   });
 
+  it("maps usage tokens from OpenAI-compatible field names (prompt_tokens, completion_tokens)", () => {
+    // Some OpenAI-compatible endpoints (e.g., Alibaba Bailian) return
+    // prompt_tokens/completion_tokens instead of input_tokens/output_tokens.
+    // normalizeUsage should handle both formats.
+    const response: ResponseObject = {
+      id: "resp_bailian",
+      object: "response",
+      created_at: Date.now(),
+      status: "completed",
+      model: "qwen3.5-plus",
+      output: [
+        {
+          type: "message",
+          id: "item_1",
+          role: "assistant",
+          content: [{ type: "output_text", text: "Response from Bailian" }],
+        },
+      ],
+      usage: { prompt_tokens: 11, completion_tokens: 543, total_tokens: 554 },
+    };
+    const msg = buildAssistantMessageFromResponse(response, modelInfo);
+    expect(msg.usage.input).toBe(11);
+    expect(msg.usage.output).toBe(543);
+    expect(msg.usage.totalTokens).toBe(554);
+  });
+
   it("sets model/provider/api from modelInfo", () => {
     const response = makeResponseObject("resp_6", "Hi");
     const msg = buildAssistantMessageFromResponse(response, modelInfo);

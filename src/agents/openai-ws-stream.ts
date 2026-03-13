@@ -48,6 +48,7 @@ import {
   buildUsageWithNoCost,
   buildStreamErrorAssistantMessage,
 } from "./stream-message-shared.js";
+import { normalizeUsage, type UsageLike } from "./usage.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Per-session state
@@ -486,14 +487,17 @@ export function buildAssistantMessageFromResponse(
   const hasToolCalls = content.some((c) => c.type === "toolCall");
   const stopReason: StopReason = hasToolCalls ? "toolUse" : "stop";
 
+  // Normalize usage to handle various field names across OpenAI-compatible APIs
+  // (e.g., input_tokens vs prompt_tokens, output_tokens vs completion_tokens)
+  const normalized = normalizeUsage(response.usage as UsageLike | undefined);
   const message = buildAssistantMessage({
     model: modelInfo,
     content,
     stopReason,
     usage: buildUsageWithNoCost({
-      input: response.usage?.input_tokens ?? 0,
-      output: response.usage?.output_tokens ?? 0,
-      totalTokens: response.usage?.total_tokens ?? 0,
+      input: normalized?.input ?? 0,
+      output: normalized?.output ?? 0,
+      totalTokens: normalized?.total ?? 0,
     }),
   });
 
