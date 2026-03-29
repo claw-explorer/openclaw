@@ -66,6 +66,8 @@ export function parseIMessageNotification(raw: unknown): IMessagePayload | null 
     !isOptionalString(message.sender) ||
     !isOptionalBoolean(message.is_from_me) ||
     !isOptionalString(message.text) ||
+    !isOptionalString(message.subject) ||
+    !isOptionalString(message.balloon_bundle_id) ||
     !isOptionalStringOrNumber(message.reply_to_id) ||
     !isOptionalString(message.reply_to_text) ||
     !isOptionalString(message.reply_to_sender) ||

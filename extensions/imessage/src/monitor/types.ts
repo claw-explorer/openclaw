@@ -14,6 +14,8 @@ export type IMessagePayload = {
   sender?: string | null;
   is_from_me?: boolean | null;
   text?: string | null;
+  subject?: string | null;
+  balloon_bundle_id?: string | null;
   reply_to_id?: number | string | null;
   reply_to_text?: string | null;
   reply_to_sender?: string | null;

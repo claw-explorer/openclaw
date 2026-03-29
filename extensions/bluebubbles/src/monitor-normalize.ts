@@ -8,6 +8,49 @@ function asRecord(value: unknown): Record<string, unknown> | null {
     : null;
 }
 
+/**
+ * Extract plain text from a BlueBubbles `attributedBody` array.
+ * BlueBubbles returns `attributedBody` as an array of objects with `runs` arrays,
+ * each run having a `string` field. This is the parsed NSAttributedString from macOS.
+ * Used as a text fallback when `text`/`body`/`subject` are empty (e.g. URL-only messages
+ * where macOS stores the URL only in `attributedBody`).
+ */
+function extractAttributedBodyText(message: Record<string, unknown>): string | undefined {
+  const body = message.attributedBody;
+  if (!Array.isArray(body)) {
+    return undefined;
+  }
+  const parts: string[] = [];
+  for (const section of body) {
+    const record = asRecord(section);
+    if (!record) {
+      continue;
+    }
+    // BlueBubbles format: { runs: [{ string: "...", attributes: {...} }] }
+    const runs = record.runs;
+    if (!Array.isArray(runs)) {
+      // Flat format: { string: "..." }
+      const str = typeof record.string === "string" ? record.string : undefined;
+      if (str?.trim()) {
+        parts.push(str.trim());
+      }
+      continue;
+    }
+    for (const run of runs) {
+      const runRecord = asRecord(run);
+      if (!runRecord) {
+        continue;
+      }
+      const str = typeof runRecord.string === "string" ? runRecord.string : undefined;
+      if (str?.trim()) {
+        parts.push(str.trim());
+      }
+    }
+  }
+  const result = parts.join(" ").trim();
+  return result || undefined;
+}
+
 function readString(record: Record<string, unknown> | null, key: string): string | undefined {
   if (!record) {
     return undefined;
@@ -90,6 +133,10 @@ export function buildMessagePlaceholder(message: NormalizedWebhookMessage): stri
     return attachmentPlaceholder;
   }
   if (message.balloonBundleId) {
+    // URL balloon previews should not be labeled as stickers
+    if (message.balloonBundleId === "com.apple.messages.URLBalloonProvider") {
+      return "<link>";
+    }
     return "<media:sticker>";
   }
   return "";
@@ -697,9 +744,12 @@ export function normalizeWebhookMessage(
   }
 
   const text =
-    readString(message, "text") ??
-    readString(message, "body") ??
-    readString(message, "subject") ??
+    readString(message, "text") ||
+    readString(message, "body") ||
+    readString(message, "subject") ||
+    // Fall back to attributedBody for URL-only messages where macOS stores the URL
+    // in the NSAttributedString blob instead of the plain text field.
+    extractAttributedBodyText(message) ||
     "";
 
   const { senderId, senderIdExplicit, senderName } = extractSenderInfo(message);

@@ -205,7 +205,9 @@ export async function monitorIMessageProvider(opts: MonitorIMessageOpts = {}): P
   });
 
   async function handleMessageNow(message: IMessagePayload) {
-    const messageText = (message.text ?? "").trim();
+    // Fall back to subject when text is empty — macOS may store URL-only messages
+    // with text=NULL and the URL in the subject column or attributedBody.
+    const messageText = (message.text ?? "").trim() || (message.subject ?? "").trim();
 
     const attachments = includeAttachments ? (message.attachments ?? []) : [];
     const effectiveAttachmentRoots = remoteHost ? remoteAttachmentRoots : attachmentRoots;

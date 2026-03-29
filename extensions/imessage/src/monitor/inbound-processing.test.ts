@@ -344,3 +344,79 @@ describe("resolveIMessageInboundDecision command auth", () => {
     expect(decision.commandAuthorized).toBe(true);
   });
 });
+
+describe("resolveIMessageInboundDecision URL-only messages", () => {
+  const cfg = {} as OpenClawConfig;
+  type InboundDecisionParams = Parameters<typeof resolveIMessageInboundDecision>[0];
+
+  function resolveDecision(
+    overrides: Omit<Partial<InboundDecisionParams>, "message"> & {
+      message?: Partial<InboundDecisionParams["message"]>;
+    } = {},
+  ) {
+    const { message: messageOverrides, ...restOverrides } = overrides;
+    const message = {
+      id: 42,
+      sender: "+15555550123",
+      text: null as string | null,
+      is_from_me: false,
+      is_group: false,
+      ...messageOverrides,
+    };
+    const messageText = restOverrides.messageText ?? (message.text ?? "").trim();
+    const bodyText = restOverrides.bodyText ?? messageText;
+    return resolveIMessageInboundDecision({
+      cfg,
+      accountId: "default",
+      opts: undefined,
+      allowFrom: [],
+      groupAllowFrom: [],
+      groupPolicy: "open",
+      dmPolicy: "open",
+      storeAllowFrom: [],
+      historyLimit: 0,
+      groupHistories: new Map(),
+      echoCache: undefined,
+      selfChatCache: undefined,
+      logVerbose: undefined,
+      ...restOverrides,
+      message,
+      messageText,
+      bodyText,
+    });
+  }
+
+  it("dispatches URL-only messages when text contains the URL", () => {
+    const decision = resolveDecision({
+      message: { text: "https://github.com/example/repo/issues/123" },
+      messageText: "https://github.com/example/repo/issues/123",
+      bodyText: "https://github.com/example/repo/issues/123",
+    });
+    expect(decision.kind).toBe("dispatch");
+    if (decision.kind === "dispatch") {
+      expect(decision.bodyText).toBe("https://github.com/example/repo/issues/123");
+    }
+  });
+
+  it("drops messages with empty bodyText", () => {
+    const decision = resolveDecision({
+      message: { text: null },
+      messageText: "",
+      bodyText: "",
+    });
+    expect(decision).toEqual({ kind: "drop", reason: "empty body" });
+  });
+
+  it("dispatches when subject provides fallback text for URL-only messages", () => {
+    // When text is null but subject contains the URL (macOS rich link fallback)
+    const decision = resolveDecision({
+      message: { text: null, subject: "https://example.com" },
+      messageText: "https://example.com",
+      bodyText: "https://example.com",
+    });
+    expect(decision.kind).toBe("dispatch");
+    if (decision.kind === "dispatch") {
+      expect(decision.bodyText).toBe("https://example.com");
+    }
+  });
+});

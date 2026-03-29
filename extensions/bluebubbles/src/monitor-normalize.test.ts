@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { normalizeWebhookMessage, normalizeWebhookReaction } from "./monitor-normalize.js";
+import {
+  buildMessagePlaceholder,
+  normalizeWebhookMessage,
+  normalizeWebhookReaction,
+} from "./monitor-normalize.js";
 
 function createFallbackDmPayload(overrides: Record<string, unknown> = {}) {
   return {
@@ -119,6 +123,117 @@ describe("normalizeWebhookMessage", () => {
 
     expect(result).not.toBeNull();
     expect(result?.participants).toEqual([{ id: "+15551234567" }, { id: "+15557654321" }]);
+  });
+});
+
+describe("buildMessagePlaceholder", () => {
+  it("returns <link> for URL balloon messages", () => {
+    const result = buildMessagePlaceholder({
+      text: "",
+      senderId: "+15551234567",
+      senderIdExplicit: true,
+      isGroup: false,
+      balloonBundleId: "com.apple.messages.URLBalloonProvider",
+    });
+    expect(result).toBe("<link>");
+  });
+
+  it("returns <media:sticker> for non-URL balloon messages", () => {
+    const result = buildMessagePlaceholder({
+      text: "",
+      senderId: "+15551234567",
+      senderIdExplicit: true,
+      isGroup: false,
+      balloonBundleId: "com.apple.messages.MSMessageExtensionBalloonPlugin",
+    });
+    expect(result).toBe("<media:sticker>");
+  });
+
+  it("returns empty string when no attachments or balloon", () => {
+    const result = buildMessagePlaceholder({
+      text: "",
+      senderId: "+15551234567",
+      senderIdExplicit: true,
+      isGroup: false,
+    });
+    expect(result).toBe("");
+  });
+});
+
+describe("normalizeWebhookMessage URL-only messages", () => {
+  it("extracts URL from attributedBody when text is empty", () => {
+    const result = normalizeWebhookMessage({
+      type: "new-message",
+      data: {
+        guid: "msg-url-1",
+        text: "",
+        isGroup: false,
+        isFromMe: false,
+        handle: { address: "+15551234567" },
+        chatGuid: "iMessage;-;+15551234567",
+        attributedBody: [
+          {
+            runs: [{ string: "https://github.com/example/repo/issues/123" }],
+          },
+        ],
+      },
+    });
+
+    expect(result).not.toBeNull();
+    expect(result?.text).toBe("https://github.com/example/repo/issues/123");
+  });
+
+  it("extracts URL from attributedBody flat format", () => {
+    const result = normalizeWebhookMessage({
+      type: "new-message",
+      data: {
+        guid: "msg-url-2",
+        text: "",
+        isGroup: false,
+        isFromMe: false,
+        handle: { address: "+15551234567" },
+        chatGuid: "iMessage;-;+15551234567",
+        attributedBody: [{ string: "https://example.com/page" }],
+      },
+    });
+
+    expect(result).not.toBeNull();
+    expect(result?.text).toBe("https://example.com/page");
+  });
+
+  it("prefers text over attributedBody when text is present", () => {
+    const result = normalizeWebhookMessage({
+      type: "new-message",
+      data: {
+        guid: "msg-url-3",
+        text: "Check this: https://example.com",
+        isGroup: false,
+        isFromMe: false,
+        handle: { address: "+15551234567" },
+        chatGuid: "iMessage;-;+15551234567",
+        attributedBody: [{ runs: [{ string: "Check this: https://example.com" }] }],
+      },
+    });
+
+    expect(result).not.toBeNull();
+    expect(result?.text).toBe("Check this: https://example.com");
+  });
+
+  it("returns empty text when all sources are empty", () => {
+    const result = normalizeWebhookMessage({
+      type: "new-message",
+      data: {
+        guid: "msg-empty-1",
+        text: "",
+        isGroup: false,
+        isFromMe: false,
+        handle: { address: "+15551234567" },
+        chatGuid: "iMessage;-;+15551234567",
+      },
+    });
+
+    expect(result).not.toBeNull();
+    expect(result?.text).toBe("");
   });
 });
 
